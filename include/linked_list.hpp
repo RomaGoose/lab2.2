@@ -68,6 +68,7 @@ class linked_list {
         template<class U> 
         void insert_at(size_t index, U&& item);
         void remove(iterator pos);
+        void remove_at(size_t index);
         void clear() noexcept;
 
         linked_list<T> get_sublist(size_t start_index, size_t end_index) const;
@@ -233,6 +234,21 @@ void linked_list<T>::remove(iterator pos) {
     } else {
         tail = previous;
     }
+}
+
+template<class T>
+void linked_list<T>::remove_at(size_t index) {
+
+    auto position = begin();
+    while (index != 0 && position != end()) {
+        ++position;
+        --index;
+    }
+    if (position == end()) {
+        throw std::out_of_range("index out of range");
+    }
+
+    remove(position);
 }
 
 template<class T> 

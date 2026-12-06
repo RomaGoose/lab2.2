@@ -12,13 +12,14 @@ concept sequence = requires (Seq s, const Seq& cs, size_t i, size_t end, size_t 
     typename Seq::reference;
 
     { s.at(i) } -> std::same_as<typename Seq::reference>;
-    { s.pop_first() } -> std::same_as<typename Seq::value_type>;
-    { s.pop_last() } -> std::same_as<typename Seq::value_type>;
+    { s.pop_first() } -> std::same_as<void>;
+    { s.pop_last() } -> std::same_as<void>;
     { s.first() } -> std::same_as<typename Seq::reference>;
     { s.last() } -> std::same_as<typename Seq::reference>;
     { s.append(item) };
     { s.prepend(item) };
     { s.insert_at(i, item) };
+    { s.remove_at(i) } -> std::same_as<void>;
     { s.append(std::move(item)) };
     { s.prepend(std::move(item)) };
     { s.insert_at(i, std::move(item)) };
