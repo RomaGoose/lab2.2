@@ -473,6 +473,28 @@ TEMPLATE_TEST_CASE("array_seq specific", "[arr_seq]",
     }
 }
 
+TEST_CASE("array_sequence creates the requested number of move-only buckets", "[arr_seq]") {
+
+    using bucket = list_sequence<std::unique_ptr<int>>;
+    const array_sequence<bucket> buckets(3);
+
+    CHECK(buckets.size() == 3);
+}
+
+TEST_CASE("array_sequence swaps move-only buckets without replacing their values", "[arr_seq]") {
+
+    using bucket = list_sequence<std::unique_ptr<int>>;
+    array_sequence<bucket> source(3);
+    array_sequence<bucket> destination(1);
+    const auto& value = source[2].emplace_back(std::make_unique<int>(42));
+
+    source.swap(destination);
+
+    REQUIRE(destination.size() == 3);
+    REQUIRE(destination[2].size() == 1);
+    CHECK(&destination[2].first() == &value);
+}
+
 TEST_CASE("list_sequence iterator compares positions", "[list_sequence][list_operations]") {
 
     list_sequence<int> list{1, 2};

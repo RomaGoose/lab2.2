@@ -1,7 +1,11 @@
 #pragma once
 
 #include "dynamic_array.hpp"
+
 #include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <utility>
 
 template<class T>
 class array_sequence {
@@ -21,11 +25,17 @@ class array_sequence {
         using reference = T&;
 
 
-        array_sequence(std::initializer_list<T> new_items = {}) : size_(new_items.size()), items_(std::bit_ceil(new_items.size())){
+        array_sequence();
+        explicit array_sequence(std::size_t size);
+        array_sequence(std::initializer_list<T> new_items)
+            : items_(std::bit_ceil(new_items.size())), size_(new_items.size()) {
+
             std::copy_n(new_items.begin(), new_items.size(), items_.begin());
         }
 
         ~array_sequence() = default;
+
+        void swap(array_sequence& other) noexcept;
 
         T& operator[](size_t index){
             return items_[index];
@@ -163,6 +173,21 @@ class array_sequence {
             return tmp;
         }
 };
+
+template<class T>
+array_sequence<T>::array_sequence() : array_sequence(0) {}
+
+template<class T>
+array_sequence<T>::array_sequence(std::size_t size)
+    : items_(std::max(size, std::size_t{1})), size_(size) {}
+
+template<class T>
+void array_sequence<T>::swap(array_sequence& other) noexcept {
+
+    using std::swap;
+    swap(items_, other.items_);
+    swap(size_, other.size_);
+}
 
 template<class T>
 template<bool is_const>
