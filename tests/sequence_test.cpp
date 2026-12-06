@@ -6,6 +6,9 @@
 #include "view.hpp"
 #include <cstddef>
 #include <initializer_list>
+#include <memory>
+#include <stdexcept>
+#include <vector>
 
 // #include <ostream>
 
@@ -440,4 +443,154 @@ TEMPLATE_TEST_CASE("array_seq specific", "[arr_seq]",
             CHECK(end - seq.size() == it);
         }
     }
+}
+
+TEST_CASE("list_sequence iterator compares positions", "[list_sequence][list_operations]") {
+
+    list_sequence<int> list{1, 2};
+    const auto& const_list = list;
+    auto position = const_list.begin();
+    const auto copy = position;
+
+    CHECK(position == copy);
+    ++position;
+    CHECK(position != copy);
+}
+
+TEST_CASE("list_sequence can start empty with move-only elements",
+          "[list_sequence][list_operations]") {
+
+    list_sequence<std::unique_ptr<int>> sequence;
+
+    CHECK(sequence.size() == 0);
+    CHECK(sequence.begin() == sequence.end());
+}
+
+namespace {
+
+struct immovable_value {
+    int value;
+
+    explicit immovable_value(int first, int second) : value(first + second) {
+
+        if (first < 0) {
+            throw std::invalid_argument("negative first argument");
+        }
+    }
+
+    immovable_value(const immovable_value&) = delete;
+    immovable_value(immovable_value&&) = delete;
+};
+
+}
+
+TEST_CASE("list_sequence emplace_front constructs the new first element in place",
+          "[list_sequence][list_operations]") {
+
+    list_sequence<immovable_value> list;
+    list.emplace_front(2, 3);
+
+    auto& inserted = list.emplace_front(4, 5);
+
+    auto position = list.begin();
+    REQUIRE(position != list.end());
+    CHECK(&inserted == &*position);
+    CHECK((*position).value == 9);
+    ++position;
+    REQUIRE(position != list.end());
+    CHECK((*position).value == 5);
+    CHECK(list.size() == 2);
+}
+
+TEST_CASE("list_sequence emplace_back constructs the new last element in place",
+          "[list_sequence][list_operations]") {
+
+    list_sequence<immovable_value> list;
+    list.emplace_back(2, 3);
+
+    auto& inserted = list.emplace_back(4, 5);
+
+    auto position = list.begin();
+    REQUIRE(position != list.end());
+    CHECK((*position).value == 5);
+    ++position;
+    REQUIRE(position != list.end());
+    CHECK(&inserted == &*position);
+    CHECK((*position).value == 9);
+    CHECK(list.size() == 2);
+}
+
+TEST_CASE("list_sequence preserves its elements after failed emplacement",
+          "[list_sequence][list_operations]") {
+
+    list_sequence<immovable_value> list;
+    auto& original = list.emplace_back(2, 3);
+
+    SECTION("front") {
+
+        CHECK_THROWS_AS(list.emplace_front(-1, 0), std::invalid_argument);
+    }
+
+    SECTION("back") {
+
+        CHECK_THROWS_AS(list.emplace_back(-1, 0), std::invalid_argument);
+    }
+
+    CHECK(list.size() == 1);
+    CHECK(&list.first() == &original);
+    CHECK(&list.last() == &original);
+}
+
+TEST_CASE("list_sequence removes only the selected position", "[list_sequence][list_operations]") {
+
+    list_sequence<int> list{1, 2, 3};
+    auto position = list.begin();
+    std::vector<int> expected;
+
+    SECTION("head") {
+
+        expected = {2, 3};
+    }
+
+    SECTION("middle") {
+
+        ++position;
+        expected = {1, 3};
+    }
+
+    SECTION("tail") {
+
+        ++position;
+        ++position;
+        expected = {1, 2};
+    }
+
+    list.remove(position);
+
+    std::vector<int> remaining;
+    for (int value : list) {
+        remaining.push_back(value);
+    }
+
+    CHECK(remaining == expected);
+    CHECK(list.size() == expected.size());
+    CHECK(list.first() == expected.front());
+    CHECK(list.last() == expected.back());
+    list.pop_last();
+    CHECK(list.last() == expected.front());
+}
+
+TEST_CASE("list_sequence can be reused after removing its only element",
+          "[list_sequence][list_operations]") {
+
+    list_sequence<int> list{1};
+
+    list.remove(list.begin());
+
+    CHECK(list.begin() == list.end());
+    CHECK(list.size() == 0);
+
+    auto& inserted = list.emplace_back(2);
+    CHECK(&list.first() == &inserted);
+    CHECK(&list.last() == &inserted);
 }

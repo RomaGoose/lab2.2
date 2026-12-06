@@ -1,6 +1,9 @@
 #include "catch2/catch_test_macros.hpp"
 #include "linked_list.hpp"
 
+#include <stdexcept>
+#include <vector>
+
 template<class T>
 static T* to_array(const linked_list<T>& list){
     size_t size = list.size();
@@ -477,4 +480,145 @@ TEST_CASE("linked_list pop", "[linked_list]"){
         list.append(5);
         CHECK(list.first() == 5);
     }
+}
+
+TEST_CASE("linked_list iterator compares positions", "[linked_list][list_operations]") {
+
+    linked_list<int> list{1, 2};
+    const auto& const_list = list;
+    auto position = const_list.begin();
+    const auto copy = position;
+
+    CHECK(position == copy);
+    ++position;
+    CHECK(position != copy);
+}
+
+namespace {
+
+struct immovable_value {
+    int value;
+
+    explicit immovable_value(int first, int second) : value(first + second) {
+
+        if (first < 0) {
+            throw std::invalid_argument("negative first argument");
+        }
+    }
+
+    immovable_value(const immovable_value&) = delete;
+    immovable_value(immovable_value&&) = delete;
+};
+
+}
+
+TEST_CASE("linked_list emplace_front constructs the new first element in place",
+          "[linked_list][list_operations]") {
+
+    linked_list<immovable_value> list;
+    list.emplace_front(2, 3);
+
+    auto& inserted = list.emplace_front(4, 5);
+
+    auto position = list.begin();
+    REQUIRE(position != list.end());
+    CHECK(&inserted == &*position);
+    CHECK((*position).value == 9);
+    ++position;
+    REQUIRE(position != list.end());
+    CHECK((*position).value == 5);
+    CHECK(list.size() == 2);
+}
+
+TEST_CASE("linked_list emplace_back constructs the new last element in place",
+          "[linked_list][list_operations]") {
+
+    linked_list<immovable_value> list;
+    list.emplace_back(2, 3);
+
+    auto& inserted = list.emplace_back(4, 5);
+
+    auto position = list.begin();
+    REQUIRE(position != list.end());
+    CHECK((*position).value == 5);
+    ++position;
+    REQUIRE(position != list.end());
+    CHECK(&inserted == &*position);
+    CHECK((*position).value == 9);
+    CHECK(list.size() == 2);
+}
+
+TEST_CASE("linked_list preserves its elements after failed emplacement",
+          "[linked_list][list_operations]") {
+
+    linked_list<immovable_value> list;
+    auto& original = list.emplace_back(2, 3);
+
+    SECTION("front") {
+
+        CHECK_THROWS_AS(list.emplace_front(-1, 0), std::invalid_argument);
+    }
+
+    SECTION("back") {
+
+        CHECK_THROWS_AS(list.emplace_back(-1, 0), std::invalid_argument);
+    }
+
+    CHECK(list.size() == 1);
+    CHECK(&list.first() == &original);
+    CHECK(&list.last() == &original);
+}
+
+TEST_CASE("linked_list removes only the selected position", "[linked_list][list_operations]") {
+
+    linked_list<int> list{1, 2, 3};
+    auto position = list.begin();
+    std::vector<int> expected;
+
+    SECTION("head") {
+
+        expected = {2, 3};
+    }
+
+    SECTION("middle") {
+
+        ++position;
+        expected = {1, 3};
+    }
+
+    SECTION("tail") {
+
+        ++position;
+        ++position;
+        expected = {1, 2};
+    }
+
+    list.remove(position);
+
+    std::vector<int> remaining;
+    for (int value : list) {
+        remaining.push_back(value);
+    }
+
+    CHECK(remaining == expected);
+    CHECK(list.size() == expected.size());
+    CHECK(list.first() == expected.front());
+    CHECK(list.last() == expected.back());
+    list.pop_last();
+    CHECK(list.last() == expected.front());
+}
+
+TEST_CASE("linked_list can be reused after removing its only element",
+          "[linked_list][list_operations]") {
+
+    linked_list<int> list{1};
+
+    list.remove(list.begin());
+
+    CHECK(list.begin() == list.end());
+    CHECK(list.size() == 0);
+
+    auto& inserted = list.emplace_back(2);
+    CHECK(&list.first() == &inserted);
+    CHECK(&list.last() == &inserted);
 }

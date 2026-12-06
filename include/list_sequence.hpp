@@ -8,7 +8,7 @@ class list_sequence {
     private:
         linked_list<T> items_;
 
-        size_t size_;
+        size_t size_ = 0;
     public:
         
         template<bool is_const>
@@ -22,7 +22,8 @@ class list_sequence {
         using reference = T&;
         
 
-        list_sequence(std::initializer_list<T> items = {}) : items_(items), size_(items.size()) {};
+        list_sequence() = default;
+        list_sequence(std::initializer_list<T> items) : items_(items), size_(items.size()) {};
 
         ~list_sequence() = default;
 
@@ -80,10 +81,14 @@ class list_sequence {
             return size_;
         }
 
+        template<class... Args>
+        T& emplace_front(Args&&... args);
+        template<class... Args>
+        T& emplace_back(Args&&... args);
+
         template<class U>
         list_sequence<T>& append(U&& item) {
-            items_.append(std::forward<U>(item));
-            ++size_;
+            emplace_back(std::forward<U>(item));
             return *this;
         }
 
@@ -96,8 +101,7 @@ class list_sequence {
 
         template<class U>
         list_sequence<T>& prepend(U&& item) {
-            items_.prepend(std::forward<U>(item));
-            ++size_;
+            emplace_front(std::forward<U>(item));
             return *this;
         }
         template<class ...Args>
@@ -113,6 +117,7 @@ class list_sequence {
             return *this;
         }
 
+        void remove(iterator pos);
         void clear() { items_.clear(); size_ = 0; }
 
 
@@ -185,4 +190,34 @@ class list_sequence<T>::base_iterator{
         friend bool operator==(const base_iterator<is_const>& it1, const base_iterator<is_const>& it2){
             return it1.it_inner == it2.it_inner;
         }
+
+    private:
+        friend class list_sequence<T>;
 };
+
+template<class T>
+template<class... Args>
+T& list_sequence<T>::emplace_front(Args&&... args) {
+
+    auto& value = items_.emplace_front(std::forward<Args>(args)...);
+    ++size_;
+
+    return value;
+}
+
+template<class T>
+template<class... Args>
+T& list_sequence<T>::emplace_back(Args&&... args) {
+
+    auto& value = items_.emplace_back(std::forward<Args>(args)...);
+    ++size_;
+
+    return value;
+}
+
+template<class T>
+void list_sequence<T>::remove(iterator pos) {
+
+    items_.remove(pos.it_inner);
+    --size_;
+}

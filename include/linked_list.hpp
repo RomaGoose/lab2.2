@@ -1,13 +1,22 @@
 #pragma once
 
 #include <cstddef>
+#include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 
 
 template<class T>
-class linked_list{
+class linked_list {
+    private:
+        struct node;
+
+        std::shared_ptr<node> head;
+        std::weak_ptr<node> tail;
+
     public:
         template<bool is_const>
         class base_iterator;
@@ -47,22 +56,23 @@ class linked_list{
         sentinel cend() const;
 
         
-        template<class U> 
+        template<class... Args>
+        T& emplace_front(Args&&... args);
+        template<class... Args>
+        T& emplace_back(Args&&... args);
+
+        template<class U>
         void append(U&& item);
         template<class U> 
         void prepend(U&& item);
         template<class U> 
         void insert_at(size_t index, U&& item);
+        void remove(iterator pos);
         void clear() noexcept;
 
         linked_list<T> get_sublist(size_t start_index, size_t end_index) const;
     
     private:
-        struct node;
-
-        std::shared_ptr<node> head;
-        std::weak_ptr<node> tail;
-
         std::shared_ptr<node> get_node(size_t index) const;
 };
 
@@ -86,12 +96,15 @@ class linked_list<T>::base_iterator{
         reference operator*() const {
             return ptr.lock()->value;
         }
-        friend bool operator==(const base_iterator<is_const>& it, sentinel s){
+        friend bool operator==(const base_iterator<is_const>& it, sentinel){
             return it.ptr.lock() == nullptr;
         }
         bool operator==(const base_iterator<is_const>& other) const {
-            return ptr.lock() != other.ptr.lock(); 
+            return ptr.lock() == other.ptr.lock();
         }
+
+    private:
+        friend class linked_list<T>;
 };
 
 
@@ -137,35 +150,53 @@ linked_list<T>::linked_list(std::initializer_list<T> init_list){
 
 
 
-template<class T> 
-template<class U> 
-void linked_list<T>::append(U&& item) {
-    auto new_node = std::make_shared<node>(std::forward<U>(item));
-    if (head.get() == nullptr){
-        head = new_node;
-        tail = new_node;
-    }
-    else{
-        auto temp = tail.lock();
-        new_node->prev = temp;
-        temp->next = new_node;
-        tail = new_node;
-    }
-}
-template<class T> 
-template<class U> 
-void linked_list<T>::prepend(U&& item){
-    auto new_node = std::make_shared<node>(std::forward<U>(item));
-    if (head.get() == nullptr){
-        head = new_node;
-        tail = new_node;
-    }
-    else{
-        head->prev = new_node;
+template<class T>
+template<class... Args>
+T& linked_list<T>::emplace_front(Args&&... args) {
+
+    auto new_node = std::make_shared<node>(std::forward<Args>(args)...);
+    if (head) {
         new_node->next = head;
+        head->prev = new_node;
+    } else {
+        tail = new_node;
+    }
+    head = new_node;
+
+    return new_node->value;
+}
+
+template<class T>
+template<class... Args>
+T& linked_list<T>::emplace_back(Args&&... args) {
+
+    auto new_node = std::make_shared<node>(std::forward<Args>(args)...);
+    auto previous = tail.lock();
+    if (previous) {
+        previous->next = new_node;
+        new_node->prev = previous;
+    } else {
         head = new_node;
     }
-};
+    tail = new_node;
+
+    return new_node->value;
+}
+
+template<class T>
+template<class U>
+void linked_list<T>::append(U&& item) {
+
+    emplace_back(std::forward<U>(item));
+}
+
+template<class T>
+template<class U>
+void linked_list<T>::prepend(U&& item) {
+
+    emplace_front(std::forward<U>(item));
+}
+
 template<class T> 
 template<class U> 
 void linked_list<T>::insert_at(size_t index, U&& item){
@@ -183,6 +214,27 @@ void linked_list<T>::insert_at(size_t index, U&& item){
     behind->next->prev = new_node;
     behind->next = new_node;
 };
+
+template<class T>
+void linked_list<T>::remove(iterator pos) {
+
+    auto removed = pos.ptr.lock();
+    auto previous = removed->prev.lock();
+    auto next = removed->next;
+
+    if (previous) {
+        previous->next = next;
+    } else {
+        head = next;
+    }
+
+    if (next) {
+        next->prev = previous;
+    } else {
+        tail = previous;
+    }
+}
+
 template<class T> 
 void linked_list<T>::clear() noexcept{
     head.reset();
@@ -312,12 +364,13 @@ linked_list<T>& linked_list<T>::operator+=(const linked_list<T>& other) {
 
 
 template<class T>
-struct linked_list<T>::node{
-        std::shared_ptr<node> next;
-        std::weak_ptr<node> prev;
-        T value;
+struct linked_list<T>::node {
+    std::shared_ptr<node> next;
+    std::weak_ptr<node> prev;
+    T value;
 
-        template<class U>
-        requires std::is_convertible_v<U, T>
-        node(U&& val) : value(std::forward<U>(val)) {};
+    template<class... Args>
+    explicit node(Args&&... args) : value(std::forward<Args>(args)...) {
+
+    }
 };
