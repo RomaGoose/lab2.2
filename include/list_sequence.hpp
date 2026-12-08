@@ -117,6 +117,7 @@ class list_sequence {
             return *this;
         }
 
+        void splice(sentinel, list_sequence& source, iterator position) noexcept;
         void remove(iterator pos);
 
         void remove_at(size_t index) {
@@ -227,4 +228,12 @@ void list_sequence<T>::remove(iterator pos) {
 
     items_.remove(pos.it_inner);
     --size_;
+}
+
+template<class T>
+void list_sequence<T>::splice(sentinel, list_sequence& source, iterator position) noexcept {
+
+    items_.splice(items_.end(), source.items_, position.it_inner);
+    --source.size_;
+    ++size_;
 }

@@ -644,3 +644,64 @@ TEST_CASE("list_sequence can be reused after removing its only element",
     CHECK(&list.first() == &inserted);
     CHECK(&list.last() == &inserted);
 }
+
+
+TEST_CASE("list_sequence splice preserves the address of an immovable value", "[list_sequence][list_operations]") {
+
+    list_sequence<immovable_value> source;
+    list_sequence<immovable_value> destination;
+    auto& value = source.emplace_back(2, 3);
+
+    destination.splice(destination.end(), source, source.begin());
+
+    REQUIRE(destination.begin() != destination.end());
+    CHECK(&destination.first() == &value);
+}
+
+TEST_CASE("list_sequence splice transfers a middle node to the end", "[list_sequence][list_operations]") {
+
+    list_sequence<int> source{1, 2, 3};
+    list_sequence<int> destination{4, 5};
+    auto position = source.begin();
+    ++position;
+
+    destination.splice(destination.end(), source, position);
+
+    std::vector<int> source_values;
+    for (int value : source) {
+        source_values.push_back(value);
+    }
+
+    std::vector<int> destination_values;
+    for (int value : destination) {
+        destination_values.push_back(value);
+    }
+
+    CHECK(source_values == std::vector<int>{1, 3});
+    CHECK(destination_values == std::vector<int>{4, 5, 2});
+}
+
+TEST_CASE("list_sequence splice updates both sizes", "[list_sequence][list_operations]") {
+
+    list_sequence<int> source{1};
+    list_sequence<int> destination{2};
+
+    destination.splice(destination.end(), source, source.begin());
+
+    CHECK(source.size() == 0);
+    CHECK(destination.size() == 2);
+}
+
+TEST_CASE("list_sequence splice can move its first node to its own end", "[list_sequence][list_operations]") {
+
+    list_sequence<int> sequence{1, 2, 3};
+
+    sequence.splice(sequence.end(), sequence, sequence.begin());
+
+    std::vector<int> values;
+    for (int value : sequence) {
+        values.push_back(value);
+    }
+
+    CHECK(values == std::vector<int>{2, 3, 1});
+}

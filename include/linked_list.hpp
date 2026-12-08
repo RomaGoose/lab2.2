@@ -67,6 +67,7 @@ class linked_list {
         void prepend(U&& item);
         template<class U> 
         void insert_at(size_t index, U&& item);
+        void splice(sentinel, linked_list& source, iterator position) noexcept;
         void remove(iterator pos);
         void remove_at(size_t index);
         void clear() noexcept;
@@ -74,6 +75,7 @@ class linked_list {
         linked_list<T> get_sublist(size_t start_index, size_t end_index) const;
     
     private:
+        void append_node(const std::shared_ptr<node>& item) noexcept;
         std::shared_ptr<node> get_node(size_t index) const;
 };
 
@@ -172,16 +174,33 @@ template<class... Args>
 T& linked_list<T>::emplace_back(Args&&... args) {
 
     auto new_node = std::make_shared<node>(std::forward<Args>(args)...);
-    auto previous = tail.lock();
-    if (previous) {
-        previous->next = new_node;
-        new_node->prev = previous;
-    } else {
-        head = new_node;
-    }
-    tail = new_node;
+    append_node(new_node);
 
     return new_node->value;
+}
+
+template<class T>
+void linked_list<T>::append_node(const std::shared_ptr<node>& item) noexcept {
+
+    auto previous = tail.lock();
+    if (previous) {
+        previous->next = item;
+    } else {
+        head = item;
+    }
+
+    item->prev = previous;
+    tail = item;
+}
+
+template<class T>
+void linked_list<T>::splice(sentinel, linked_list& source, iterator position) noexcept {
+
+    auto item = position.ptr.lock();
+    
+    source.remove(position);
+    item->next.reset();
+    append_node(item);
 }
 
 template<class T>
