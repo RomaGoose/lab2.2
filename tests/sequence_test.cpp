@@ -705,3 +705,30 @@ TEST_CASE("list_sequence splice can move its first node to its own end", "[list_
 
     CHECK(values == std::vector<int>{2, 3, 1});
 }
+
+TEST_CASE("array_sequence move construction transfers the buffer", "[arr_seq]") {
+    array_sequence<int> source{1, 2};
+    auto first = &source[0];
+
+    array_sequence<int> destination(std::move(source));
+
+    REQUIRE(destination.size() == 2);
+    CHECK(&destination[0] == first);
+    REQUIRE(source.size() == 0);
+    source.append(3);
+    CHECK(source.first() == 3);
+}
+
+TEST_CASE("array_sequence move assignment transfers the buffer", "[arr_seq]") {
+    array_sequence<int> source{1, 2};
+    array_sequence<int> destination{3};
+    auto first = &source[0];
+
+    destination = std::move(source);
+
+    REQUIRE(destination.size() == 2);
+    CHECK(&destination[0] == first);
+    REQUIRE(source.size() == 0);
+    source.prepend(4);
+    CHECK(source.last() == 4);
+}

@@ -12,6 +12,12 @@ class array_sequence {
     private:
         dynamic_array<T> items_;
         size_t size_;
+
+        void ensure_capacity() {
+            if (size_ == items_.size())
+                items_.resize(size_ == 0 ? 1 : size_ * 2);
+        }
+
     public:
         
         template<bool is_const>
@@ -33,7 +39,19 @@ class array_sequence {
             std::copy_n(new_items.begin(), new_items.size(), items_.begin());
         }
 
-        ~array_sequence() = default;
+        array_sequence(const array_sequence&) = default;
+        array_sequence& operator=(const array_sequence&) = default;
+
+        array_sequence(array_sequence&& other) noexcept
+            : items_(std::move(other.items_)), size_(std::exchange(other.size_, 0)) {}
+
+        array_sequence& operator=(array_sequence&& other) noexcept {
+            if (this == &other) return *this;
+
+            items_ = std::move(other.items_);
+            size_ = std::exchange(other.size_, 0);
+            return *this;
+        }
 
         void swap(array_sequence& other) noexcept;
 
@@ -89,8 +107,7 @@ class array_sequence {
 
         template<class U>
         array_sequence<T>& append(U&& item) {
-            if (size_ == items_.size()) 
-                items_.resize(items_.size() * 2);
+            ensure_capacity();
 
             items_[size_++] = std::forward<U>(item);
             return *this;
@@ -105,8 +122,7 @@ class array_sequence {
 
         template<class U>
         array_sequence<T>& prepend(U&& item) {
-            if(size_ == items_.size())
-                items_.resize(items_.size() * 2);
+            ensure_capacity();
 
             std::move_backward(items_.begin(), items_.begin() + size_, items_.begin() + size_ + 1);
             items_[0] = std::forward<U>(item);
@@ -124,8 +140,7 @@ class array_sequence {
         template<class U>
         array_sequence<T>& insert_at(size_t index, U&& item) {
             if(index > size_) throw std::out_of_range("index out of range");
-            if(size_ == items_.size())
-                items_.resize(items_.size() * 2);
+            ensure_capacity();
 
             std::move_backward(items_.begin() + index, items_.begin() + size_, items_.begin() + size_ + 1);
             items_[index] = std::forward<U>(item);
