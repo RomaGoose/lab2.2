@@ -5,10 +5,13 @@
 #include <algorithm>
 #include <bit>
 #include <cstddef>
+#include <type_traits>
 #include <utility>
 
 template<class T>
 class array_sequence {
+    static_assert(std::is_default_constructible_v<T>, "array_sequence requires a default-constructible element type");
+
     private:
         dynamic_array<T> items_;
         size_t size_;
@@ -72,12 +75,12 @@ class array_sequence {
             return items_[index];
         }
         
-        void pop_first() noexcept {
-            --size_;
-            std::move(items_.begin() + 1, items_.end(), items_.begin());
+        void pop_first() {
+            remove_at(0);
         }
         
-        void pop_last() noexcept {
+        void pop_last() {
+            last() = T{};
             --size_;
         }
 
@@ -151,11 +154,11 @@ class array_sequence {
         void remove_at(size_t index) {
             if (index >= size_) throw std::out_of_range("index out of range");
             std::move(items_.begin() + index + 1, items_.begin() + size_, items_.begin() + index);
-            --size_;
+            pop_last();
         }
 
         void clear() {
-            size_ = 0;
+            while (size_ > 0) pop_last();
         }
 
         iterator begin() {

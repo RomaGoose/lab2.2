@@ -732,3 +732,44 @@ TEST_CASE("array_sequence move assignment transfers the buffer", "[arr_seq]") {
     source.prepend(4);
     CHECK(source.last() == 4);
 }
+
+TEST_CASE("array_sequence releases removed values", "[sequence]") {
+    array_sequence<std::shared_ptr<int>> seq;
+    for (int i = 0; i < 3; ++i) seq.append(std::make_shared<int>(i));
+    std::weak_ptr<int> first = seq.first();
+    std::weak_ptr<int> middle = seq[1];
+    std::weak_ptr<int> last = seq.last();
+
+    SECTION("pop_first") {
+        seq.pop_first();
+        CHECK(first.expired());
+        REQUIRE(seq.size() == 2);
+        CHECK(*seq.first() == 1);
+        CHECK(*seq.last() == 2);
+    }
+    SECTION("pop_last") {
+        seq.pop_last();
+        CHECK(last.expired());
+        CHECK(seq.size() == 2);
+    }
+    SECTION("remove_at") {
+        seq.remove_at(1);
+        CHECK(middle.expired());
+        REQUIRE(seq.size() == 2);
+        CHECK(*seq.last() == 2);
+    }
+    SECTION("clear") {
+        seq.clear();
+        CHECK(first.expired());
+        CHECK(middle.expired());
+        CHECK(last.expired());
+        CHECK(seq.size() == 0);
+    }
+}
+
+TEST_CASE("array_sequence rejects pops on an empty sequence", "[sequence]") {
+    array_sequence<int> seq;
+    CHECK_THROWS_AS(seq.pop_first(), std::out_of_range);
+    CHECK_THROWS_AS(seq.pop_last(), std::out_of_range);
+    CHECK(seq.size() == 0);
+}
